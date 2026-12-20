@@ -1,0 +1,6 @@
+{
+  "name": "مؤسسة النصر",
+  "description": "تطبيق مؤسسة النصر للمحاماة والاستشارات القانونية لحجز الاستشارات ومتابعة الطلبات والتعرف على الخدمات القانونية وفريق المحامين.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

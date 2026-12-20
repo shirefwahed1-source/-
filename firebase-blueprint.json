@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "LegalCase": {
+      "title": "LegalCase",
+      "description": "A legal case record managed by Al-Nasr Law Firm lawyers for a specific client.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "caseNumber": {
+          "type": "string",
+          "description": "Official court or office case number."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise case title."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Full name of the client."
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Optional client phone number."
+        },
+        "caseType": {
+          "type": "string",
+          "enum": ["CIVIL", "CRIMINAL", "COMMERCIAL", "FAMILY", "REAL_ESTATE", "LABOR", "ADMIN"],
+          "description": "Practice area classification."
+        },
+        "courtName": {
+          "type": "string",
+          "description": "Court or judicial body handling the case."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Optional opposing party name."
+        },
+        "assignedLawyer": {
+          "type": "string",
+          "description": "Optional lead lawyer name."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "IN_HEARING", "APPEAL", "JUDGED", "ARCHIVED"],
+          "description": "Lifecycle status of the case."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Optional legal summary and notes."
+        },
+        "nextHearingDate": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD date of next hearing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "caseNumber", "title", "clientName", "caseType", "courtName", "status", "createdAt", "updatedAt"]
+    },
+    "CourtHearing": {
+      "title": "CourtHearing",
+      "description": "Scheduled court hearing session linked to a client case.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "caseId": {
+          "type": "string",
+          "description": "Parent LegalCase document ID."
+        },
+        "caseTitle": {
+          "type": "string",
+          "description": "Denormalized case title for quick agenda viewing."
+        },
+        "caseNumber": {
+          "type": "string",
+          "description": "Denormalized case number."
+        },
+        "hearingDate": {
+          "type": "string",
+          "description": "Scheduled date in YYYY-MM-DD format."
+        },
+        "hearingTime": {
+          "type": "string",
+          "description": "Scheduled session time label."
+        },
+        "courtRoom": {
+          "type": "string",
+          "description": "Court circuit and hall/room."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional preparation notes."
+        },
+        "decision": {
+          "type": "string",
+          "description": "Optional court decision or adjournment reason."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SCHEDULED", "POSTPONED", "COMPLETED", "CANCELLED"],
+          "description": "Current hearing status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "caseId", "caseTitle", "caseNumber", "hearingDate", "hearingTime", "courtRoom", "status", "createdAt", "updatedAt"]
+    },
+    "LegalDocument": {
+      "title": "LegalDocument",
+      "description": "Legal document dossier entry linked to a client case.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "caseId": {
+          "type": "string",
+          "description": "Parent LegalCase document ID."
+        },
+        "caseTitle": {
+          "type": "string",
+          "description": "Denormalized case title."
+        },
+        "title": {
+          "type": "string",
+          "description": "Document title."
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["PLEADING", "CONTRACT", "POWER_OF_ATTORNEY", "EVIDENCE", "RULING", "MEMORANDUM", "OTHER"],
+          "description": "Category of the legal document."
+        },
+        "referenceCode": {
+          "type": "string",
+          "description": "Optional filing or archive reference number."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional description or custodian notes."
+        },
+        "addedDate": {
+          "type": "string",
+          "description": "Date recorded in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "caseId", "caseTitle", "title", "docType", "addedDate", "createdAt", "updatedAt"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Booked legal consultation appointment for a client.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client full name."
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Client contact phone number."
+        },
+        "consultationType": {
+          "type": "string",
+          "enum": ["CIVIL", "CRIMINAL", "COMMERCIAL", "FAMILY", "REAL_ESTATE", "LABOR", "CONTRACT_REVIEW"],
+          "description": "Type of legal consultation requested."
+        },
+        "lawyerName": {
+          "type": "string",
+          "description": "Optional preferred lawyer."
+        },
+        "appointmentDate": {
+          "type": "string",
+          "description": "Chosen appointment date in YYYY-MM-DD format."
+        },
+        "appointmentTime": {
+          "type": "string",
+          "description": "Chosen appointment time slot."
+        },
+        "meetingMode": {
+          "type": "string",
+          "enum": ["IN_OFFICE", "PHONE", "VIDEO"],
+          "description": "Preferred consultation channel."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Brief description of the legal consultation topic."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"],
+          "description": "Appointment status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "clientName", "clientPhone", "consultationType", "appointmentDate", "appointmentTime", "meetingMode", "topic", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/LegalCase" },
+      "description": "Per-user client legal cases managed by Al-Nasr Law Firm."
+    },
+    "/users/{userId}/hearings/{hearingId}": {
+      "schema": { "$ref": "#/entities/CourtHearing" },
+      "description": "Per-user scheduled court hearings linked to cases."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/LegalDocument" },
+      "description": "Per-user legal document records linked to cases."
+    },
+    "/users/{userId}/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/Consultation" },
+      "description": "Per-user legal consultation appointments."
+    }
+  }
+}

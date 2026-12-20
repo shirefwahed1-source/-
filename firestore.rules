@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidLegalCase(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.caseNumber is string && data.caseNumber.size() >= 1 && data.caseNumber.size() <= 50 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+        (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 30)) &&
+        data.caseType in ['CIVIL', 'CRIMINAL', 'COMMERCIAL', 'FAMILY', 'REAL_ESTATE', 'LABOR', 'ADMIN'] &&
+        data.courtName is string && data.courtName.size() >= 1 && data.courtName.size() <= 120 &&
+        (!('opponentName' in data) || (data.opponentName is string && data.opponentName.size() <= 100)) &&
+        (!('assignedLawyer' in data) || (data.assignedLawyer is string && data.assignedLawyer.size() <= 100)) &&
+        data.status in ['OPEN', 'IN_HEARING', 'APPEAL', 'JUDGED', 'ARCHIVED'] &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 1500)) &&
+        (!('nextHearingDate' in data) || (data.nextHearingDate is string && data.nextHearingDate.size() <= 40)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCourtHearing(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidId(data.caseId) &&
+        data.caseTitle is string && data.caseTitle.size() >= 1 && data.caseTitle.size() <= 120 &&
+        data.caseNumber is string && data.caseNumber.size() >= 1 && data.caseNumber.size() <= 50 &&
+        data.hearingDate is string && data.hearingDate.size() >= 1 && data.hearingDate.size() <= 20 &&
+        data.hearingTime is string && data.hearingTime.size() >= 1 && data.hearingTime.size() <= 20 &&
+        data.courtRoom is string && data.courtRoom.size() >= 1 && data.courtRoom.size() <= 120 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 800)) &&
+        (!('decision' in data) || (data.decision is string && data.decision.size() <= 500)) &&
+        data.status in ['SCHEDULED', 'POSTPONED', 'COMPLETED', 'CANCELLED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLegalDocument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidId(data.caseId) &&
+        data.caseTitle is string && data.caseTitle.size() >= 1 && data.caseTitle.size() <= 120 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.docType in ['PLEADING', 'CONTRACT', 'POWER_OF_ATTORNEY', 'EVIDENCE', 'RULING', 'MEMORANDUM', 'OTHER'] &&
+        (!('referenceCode' in data) || (data.referenceCode is string && data.referenceCode.size() <= 60)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+        data.addedDate is string && data.addedDate.size() >= 1 && data.addedDate.size() <= 20 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConsultation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+        data.clientPhone is string && data.clientPhone.size() >= 5 && data.clientPhone.size() <= 30 &&
+        data.consultationType in ['CIVIL', 'CRIMINAL', 'COMMERCIAL', 'FAMILY', 'REAL_ESTATE', 'LABOR', 'CONTRACT_REVIEW'] &&
+        (!('lawyerName' in data) || (data.lawyerName is string && data.lawyerName.size() <= 100)) &&
+        data.appointmentDate is string && data.appointmentDate.size() >= 1 && data.appointmentDate.size() <= 20 &&
+        data.appointmentTime is string && data.appointmentTime.size() >= 1 && data.appointmentTime.size() <= 20 &&
+        data.meetingMode in ['IN_OFFICE', 'PHONE', 'VIDEO'] &&
+        data.topic is string && data.topic.size() >= 3 && data.topic.size() <= 1000 &&
+        data.status in ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId} {
+
+      // Legal Cases
+      match /cases/{caseId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(caseId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(caseId) &&
+          incoming().keys().hasAll(['userId', 'caseNumber', 'title', 'clientName', 'caseType', 'courtName', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'caseNumber', 'title', 'clientName', 'clientPhone', 'caseType', 'courtName', 'opponentName', 'assignedLawyer', 'status', 'summary', 'nextHearingDate', 'createdAt', 'updatedAt']) &&
+          isValidLegalCase(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(caseId) &&
+          isValidLegalCase(incoming(), userId) &&
+          existing().status != 'ARCHIVED' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['caseNumber', 'title', 'clientName', 'clientPhone', 'caseType', 'courtName', 'opponentName', 'assignedLawyer', 'status', 'summary', 'nextHearingDate', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextHearingDate', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(caseId);
+      }
+
+      // Court Hearings
+      match /hearings/{hearingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(hearingId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(hearingId) &&
+          incoming().keys().hasAll(['userId', 'caseId', 'caseTitle', 'caseNumber', 'hearingDate', 'hearingTime', 'courtRoom', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'caseId', 'caseTitle', 'caseNumber', 'hearingDate', 'hearingTime', 'courtRoom', 'notes', 'decision', 'status', 'createdAt', 'updatedAt']) &&
+          isValidCourtHearing(incoming(), userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/cases/$(incoming().caseId));
+
+        allow update: if isOwner(userId) &&
+          isValidId(hearingId) &&
+          isValidCourtHearing(incoming(), userId) &&
+          existing().status != 'CANCELLED' &&
+          incoming().userId == existing().userId &&
+          incoming().caseId == existing().caseId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['hearingDate', 'hearingTime', 'courtRoom', 'notes', 'decision', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decision', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(hearingId);
+      }
+
+      // Legal Documents
+      match /documents/{docId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(docId) &&
+          incoming().keys().hasAll(['userId', 'caseId', 'caseTitle', 'title', 'docType', 'addedDate', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'caseId', 'caseTitle', 'title', 'docType', 'referenceCode', 'notes', 'addedDate', 'createdAt', 'updatedAt']) &&
+          isValidLegalDocument(incoming(), userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/cases/$(incoming().caseId));
+
+        allow update: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidLegalDocument(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().caseId == existing().caseId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'docType', 'referenceCode', 'notes', 'addedDate', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      // Consultation Appointments
+      match /consultations/{consultationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(consultationId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(consultationId) &&
+          incoming().keys().hasAll(['userId', 'clientName', 'clientPhone', 'consultationType', 'appointmentDate', 'appointmentTime', 'meetingMode', 'topic', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'clientName', 'clientPhone', 'consultationType', 'lawyerName', 'appointmentDate', 'appointmentTime', 'meetingMode', 'topic', 'status', 'createdAt', 'updatedAt']) &&
+          isValidConsultation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(consultationId) &&
+          isValidConsultation(incoming(), userId) &&
+          existing().status != 'CANCELLED' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'clientPhone', 'consultationType', 'lawyerName', 'appointmentDate', 'appointmentTime', 'meetingMode', 'topic', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(consultationId);
+      }
+    }
+  }
+}
